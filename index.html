@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>College Canteen Billing System</title>
+<style>
+:root{--navy:#172554;--blue:#2563eb;--bg:#f3f6fb;--ink:#172033;--muted:#64748b;--line:#e2e8f0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Arial,sans-serif;color:var(--ink)}
+header{background:linear-gradient(120deg,#172554,#2563eb);color:white;padding:24px 5%;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+header h1{margin:0 0 6px;font-size:25px}header p{margin:0;color:#dbeafe;font-size:14px}
+.pill{background:#ffffff20;border:1px solid #ffffff50;padding:8px 12px;border-radius:20px;font-size:12px}
+main{max-width:1200px;margin:24px auto;padding:0 18px;display:grid;grid-template-columns:1.25fr .9fr;gap:20px}
+.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 5px 18px #0f172a0a}
+h2{font-size:18px;margin:0 0 16px}.menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px}
+.item{border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.emoji{font-size:27px}.item strong{font-size:15px}.price{color:var(--blue);font-weight:bold}
+button{border:0;border-radius:9px;padding:10px 13px;background:var(--blue);color:white;font-weight:bold;cursor:pointer}
+button:hover{filter:brightness(.94)}button.secondary{background:#eaf0ff;color:#1d4ed8}button.danger{background:#fee2e2;color:#b91c1c}
+.item button{margin-top:auto}.muted{color:var(--muted);font-size:13px}
+.cart-row{display:grid;grid-template-columns:1fr auto;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);align-items:center}
+.cart-row:last-child{border:0}.qty{display:flex;align-items:center;gap:8px}.qty button{padding:5px 9px}
+.total{border-top:1px dashed #cbd5e1;margin-top:12px;padding-top:14px}
+.total-line{display:flex;justify-content:space-between;margin:8px 0}.grand{font-size:20px;font-weight:bold;color:var(--navy)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}
+input,select{padding:10px;border:1px solid var(--line);border-radius:8px;width:100%;margin:6px 0 12px}
+.history{grid-column:1/-1}.history table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:11px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-size:12px;text-transform:uppercase}
+.empty{text-align:center;color:var(--muted);padding:25px}
+#bill{display:none;margin-top:15px;padding:15px;border:1px dashed #94a3b8;border-radius:10px;background:#fbfdff}
+#bill h3{text-align:center;margin:0 0 5px}#bill table{width:100%;font-size:13px;border-collapse:collapse}#bill td{padding:6px 2px}
+footer{text-align:center;color:var(--muted);padding:10px 15px 25px;font-size:12px}
+@media(max-width:800px){main{grid-template-columns:1fr}.history{grid-column:auto}}
+@media print{body{background:white}header,main>.panel:not(:nth-child(2)),.history,footer,.actions{display:none!important}main{display:block;margin:0;padding:0}.panel{border:0;box-shadow:none}#bill{display:block!important}}
+</style>
+</head>
+<body>
+<header>
+ <div><h1>🍽️ College Canteen Billing System</h1><p>Order management · Automatic billing · Previous order records</p></div>
+ <span class="pill">DEMO MODE · SIMULATED DATA</span>
+</header>
+<main>
+ <section class="panel">
+  <h2>Available Menu</h2>
+  <div class="menu" id="menu"></div>
+ </section>
+ <section class="panel">
+  <h2>Current Order</h2>
+  <label class="muted" for="customer">Customer / Student name</label>
+  <input id="customer" placeholder="Enter student name" value="Demo Student">
+  <div id="cart"><div class="empty">No items selected. Add items from the menu.</div></div>
+  <div class="total">
+   <div class="total-line"><span>Subtotal</span><strong id="subtotal">₹0.00</strong></div>
+   <div class="total-line"><span>GST (5% demo)</span><strong id="tax">₹0.00</strong></div>
+   <div class="total-line grand"><span>Total</span><span id="grand">₹0.00</span></div>
+  </div>
+  <div class="actions">
+   <button onclick="placeOrder()">Generate Bill & Save</button>
+   <button class="secondary" onclick="clearCart()">Clear</button>
+  </div>
+  <div id="bill"></div>
+  <div class="actions" id="printActions" style="display:none"><button class="secondary" onclick="window.print()">Print Bill</button></div>
+ </section>
+ <section class="panel history">
+  <h2>Previous Order Records</h2>
+  <p class="muted">Sample records are preloaded. New orders are saved in this browser for this demo.</p>
+  <div style="overflow-x:auto"><table><thead><tr><th>Bill No.</th><th>Date & Time</th><th>Customer</th><th>Items</th><th>Total</th></tr></thead><tbody id="history"></tbody></table></div>
+  <div class="actions"><button class="secondary" onclick="downloadCSV()">Download Records (CSV)</button><button class="danger" onclick="resetDemo()">Reset Demo Data</button></div>
+ </section>
+</main>
+<footer>Academic mini-project demonstration · All menu prices and orders are simulated, not real transactions.</footer>
+<script>
+const menuItems=[
+ {id:1,name:"Idli (2 pcs)",price:25,emoji:"🥟"},{id:2,name:"Dosa",price:40,emoji:"🥞"},
+ {id:3,name:"Veg Meals",price:75,emoji:"🍛"},{id:4,name:"Lemon Rice",price:45,emoji:"🍚"},
+ {id:5,name:"Veg Sandwich",price:50,emoji:"🥪"},{id:6,name:"Samosa",price:15,emoji:"🥠"},
+ {id:7,name:"Tea",price:12,emoji:"☕"},{id:8,name:"Coffee",price:18,emoji:"🥤"},
+ {id:9,name:"Fresh Juice",price:35,emoji:"🧃"},{id:10,name:"Water Bottle",price:20,emoji:"💧"}
+];
+let cart={};
+const money=n=>"₹"+Number(n).toFixed(2);
+const today=new Date();
+const sampleOrders=[
+ {id:"CC-1001",date:new Date(today-86400000).toLocaleString(),customer:"Arun (Demo)",items:[{name:"Dosa",qty:2,price:40},{name:"Tea",qty:1,price:12}],total:96.60},
+ {id:"CC-1002",date:new Date(today-43200000).toLocaleString(),customer:"Priya (Demo)",items:[{name:"Veg Meals",qty:1,price:75},{name:"Fresh Juice",qty:1,price:35}],total:115.50}
+];
+let orders=JSON.parse(localStorage.getItem("canteenOrders")||"null")||sampleOrders;
+function renderMenu(){document.getElementById("menu").innerHTML=menuItems.map(x=>`<div class="item"><span class="emoji">${x.emoji}</span><strong>${x.name}</strong><span class="price">${money(x.price)}</span><button onclick="addItem(${x.id})">Add to order</button></div>`).join("")}
+function addItem(id){cart[id]=(cart[id]||0)+1;renderCart()}
+function changeQty(id,delta){cart[id]=(cart[id]||0)+delta;if(cart[id]<=0)delete cart[id];renderCart()}
+function totals(){let sub=Object.entries(cart).reduce((s,[id,q])=>s+menuItems.find(x=>x.id==id).price*q,0);return{sub,tax:sub*.05,total:sub*1.05}}
+function renderCart(){
+ const entries=Object.entries(cart);document.getElementById("cart").innerHTML=entries.length?entries.map(([id,q])=>{let x=menuItems.find(a=>a.id==id);return `<div class="cart-row"><div><strong>${x.name}</strong><div class="muted">${money(x.price)} each · ${money(x.price*q)}</div></div><div class="qty"><button class="secondary" onclick="changeQty(${id},-1)">−</button><strong>${q}</strong><button class="secondary" onclick="changeQty(${id},1)">+</button></div></div>`}).join(""):'<div class="empty">No items selected. Add items from the menu.</div>';
+ let t=totals();document.getElementById("subtotal").textContent=money(t.sub);document.getElementById("tax").textContent=money(t.tax);document.getElementById("grand").textContent=money(t.total);
+}
+function placeOrder(){
+ if(!Object.keys(cart).length){alert("Please add at least one menu item.");return}
+ let t=totals(),items=Object.entries(cart).map(([id,q])=>{let x=menuItems.find(a=>a.id==id);return{name:x.name,qty:q,price:x.price}});
+ let order={id:"CC-"+(1003+orders.length-2),date:new Date().toLocaleString(),customer:document.getElementById("customer").value.trim()||"Walk-in Customer",items,total:t.total};
+ orders.unshift(order);localStorage.setItem("canteenOrders",JSON.stringify(orders));renderHistory();showBill(order,t);cart={};renderCart();
+}
+function showBill(o,t){document.getElementById("bill").style.display="block";document.getElementById("bill").innerHTML=`<h3>COLLEGE CANTEEN</h3><p style="text-align:center;font-size:12px">Student Canteen · Demo Receipt</p><p><b>Bill:</b> ${o.id}<br><b>Date:</b> ${o.date}<br><b>Customer:</b> ${o.customer}</p><table>${o.items.map(i=>`<tr><td>${i.name} × ${i.qty}</td><td style="text-align:right">${money(i.price*i.qty)}</td></tr>`).join("")}<tr><td>Subtotal</td><td style="text-align:right">${money(t.sub)}</td></tr><tr><td>GST (5%)</td><td style="text-align:right">${money(t.tax)}</td></tr><tr><td><b>Total</b></td><td style="text-align:right"><b>${money(t.total)}</b></td></tr></table><p style="text-align:center;font-size:12px">Thank you! Have a nice day.</p>`;document.getElementById("printActions").style.display="flex"}
+function renderHistory(){document.getElementById("history").innerHTML=orders.length?orders.map(o=>`<tr><td>${o.id}</td><td>${o.date}</td><td>${o.customer}</td><td>${o.items.map(i=>`${i.name} ×${i.qty}`).join(", ")}</td><td><b>${money(o.total)}</b></td></tr>`).join(""):'<tr><td colspan="5" class="empty">No previous orders.</td></tr>'}
+function clearCart(){cart={};renderCart()}
+function downloadCSV(){let rows=[["Bill No","Date","Customer","Items","Total"],...orders.map(o=>[o.id,o.date,o.customer,o.items.map(i=>`${i.name} x${i.qty}`).join("; "),o.total.toFixed(2)])];let csv=rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(",")).join("\n");let a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="canteen_order_records.csv";a.click();URL.revokeObjectURL(a.href)}
+function resetDemo(){if(confirm("Reset saved orders and restore sample records?")){orders=sampleOrders;localStorage.setItem("canteenOrders",JSON.stringify(orders));renderHistory();document.getElementById("bill").style.display="none";document.getElementById("printActions").style.display="none"}}
+renderMenu();renderCart();renderHistory();
+</script>
+</body></html>
